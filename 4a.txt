@@ -1,0 +1,98 @@
+Assignment No. 4 A.
+
+PROGRAM:
+//Thread synchronization using counting semaphores. Application to demonstrate: producer- consumer problem with counting semaphores and mutex.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
+
+#define BUFFER_SIZE 5
+
+void *producer(void *arg);
+void *consumer(void *arg);
+
+int buffer[BUFFER_SIZE];
+int counter = 0;
+
+sem_t empty, full;
+pthread_mutex_t mutex;
+
+int main() {
+    int np, nc;
+
+    printf("Enter number of producers: ");
+    scanf("%d", &np);
+    printf("Enter number of consumers: ");
+    scanf("%d", &nc);
+
+    pthread_t producers[np], consumers[nc];
+
+    // Initialize semaphores and mutex
+    sem_init(&empty, 0, BUFFER_SIZE); // empty slots = BUFFER_SIZE
+    sem_init(&full, 0, 0);            // full slots = 0
+    pthread_mutex_init(&mutex, NULL);
+
+    // Create producer threads
+    for (int i = 0; i < np; i++) {
+        pthread_create(&producers[i], NULL, producer, NULL);
+    }
+    // Create consumer threads
+    for (int i = 0; i < nc; i++) {
+        pthread_create(&consumers[i], NULL, consumer, NULL);
+    }
+
+    // Join all producer threads
+    for (int i = 0; i < np; i++) {
+        pthread_join(producers[i], NULL);
+    }
+    // Join all consumer threads
+    for (int i = 0; i < nc; i++) {
+        pthread_join(consumers[i], NULL);
+    }
+
+    // Cleanup
+    pthread_mutex_destroy(&mutex);
+    sem_destroy(&empty);
+    sem_destroy(&full);
+
+    return 0;
+}
+
+void *producer(void *arg) {
+    while (1) {
+        int item = rand() % 100;
+
+        sem_wait(&empty);           // wait if buffer is full
+        pthread_mutex_lock(&mutex); // enter critical section
+
+        buffer[counter] = item;
+        counter++;
+        printf("Producer produced: %d, Buffer count: %d\n", item, counter);
+
+        pthread_mutex_unlock(&mutex);
+        sem_post(&full);            // signal that buffer has new item
+
+        sleep(1); // simulate time taken to produce
+    }
+    pthread_exit(NULL);
+}
+
+void *consumer(void *arg) {
+    while (1) {
+        sem_wait(&full);            // wait if buffer is empty
+        pthread_mutex_lock(&mutex); // enter critical section
+
+        int item = buffer[counter - 1];
+        counter--;
+        printf("Consumer consumed: %d, Buffer count: %d\n", item, counter);
+
+        pthread_mutex_unlock(&mutex);
+        sem_post(&empty);           // signal that buffer has free space
+
+        sleep(1); // simulate time taken to consume
+    }
+    pthread_exit(NULL);
+}

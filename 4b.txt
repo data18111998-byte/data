@@ -1,0 +1,99 @@
+Assignment No. 4 B.
+
+PROGRAM:
+//Thread synchronization and mutual exclusion using mutex. Application to demonstrate: Reader-
+Writer problem with reader priority.
+
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+pthread_mutex_t x, wsem;
+int readcount = 0;
+
+// Reader thread function
+void *reader(void *param) {
+    int id = *((int *)param);
+    int waittime = rand() % 5;
+
+    printf("\nReader %d is trying to enter...", id);
+
+    pthread_mutex_lock(&x);
+    readcount++;
+    if (readcount == 1) {
+        pthread_mutex_lock(&wsem); // First reader blocks writer
+    }
+    pthread_mutex_unlock(&x);
+
+    printf("\n\tReader %d is reading...", id);
+    sleep(waittime); // Simulate read time
+
+    pthread_mutex_lock(&x);
+    readcount--;
+    if (readcount == 0) {
+        pthread_mutex_unlock(&wsem); // Last reader allows writer
+    }
+    pthread_mutex_unlock(&x);
+
+    printf("\n\t\tReader %d is leaving...", id);
+
+    pthread_exit(NULL);
+}
+
+// Writer thread function
+void *writer(void *param) {
+    int id = *((int *)param);
+    int waittime = rand() % 3;
+
+    printf("\nWriter %d is trying to enter...", id);
+    pthread_mutex_lock(&wsem); // Writer blocks readers
+
+    printf("\n\tWriter %d is writing...", id);
+    sleep(waittime); // Simulate write time
+
+    pthread_mutex_unlock(&wsem);
+    printf("\n\t\tWriter %d is leaving...", id);
+
+    pthread_exit(NULL);
+}
+
+int main() {
+    int n1, n2;
+
+    printf("Reader-Writer Problem (Reader Priority)\n");
+    printf("Enter number of readers: ");
+    scanf("%d", &n1);
+    printf("Enter number of writers: ");
+    scanf("%d", &n2);
+
+    pthread_t readers[n1], writers[n2];
+    int reader_ids[n1], writer_ids[n2];
+
+    pthread_mutex_init(&x, NULL);
+    pthread_mutex_init(&wsem, NULL);
+
+    for (int i = 0; i < n1; i++) {
+        reader_ids[i] = i + 1;
+        pthread_create(&readers[i], NULL, reader, &reader_ids[i]);
+    }
+
+    for (int i = 0; i < n2; i++) {
+        writer_ids[i] = i + 1;
+        pthread_create(&writers[i], NULL, writer, &writer_ids[i]);
+    }
+
+    for (int i = 0; i < n1; i++) {
+        pthread_join(readers[i], NULL);
+    }
+
+    for (int i = 0; i < n2; i++) {
+        pthread_join(writers[i], NULL);
+    }
+
+    pthread_mutex_destroy(&x);
+    pthread_mutex_destroy(&wsem);
+
+    return 0;
+}
+
